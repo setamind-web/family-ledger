@@ -1428,7 +1428,11 @@ function holdingRowsOf(rows){
   return out;
 }
 
-const detailRows = holdingRowsOf(Array.from(detailLatest.values()));
+const detailRows = holdingRowsOf(Array.from(detailLatest.values())).map(h=>{
+  const value = liveHoldingMark(h);
+  if(value == null) return h;
+  return {...h, value, gain:value-costOf(h)};
+});
 
 function costOf(h){ return h.value - (h.gain||0); }
 function hasQty(h){ return typeof h.shares === 'number' && h.shares > 0; }
@@ -1516,17 +1520,22 @@ const tinyNoQty = noQty.filter(([,a])=>a.value < MICRO);
   const cashSum = cashRows.reduce((s,h)=>s+h.value,0);
   const cashChip = cashSum ? `<span class="chip">💵 아직 안 굴린 현금 <b class="num">${wonShort(cashSum)}</b></span>` : '';
 
-  const basisDate = Array.from(new Set(detailRows.map(h=>h.date))).sort().slice(-1)[0];
+  const quoteLines = Object.entries(priceSnapshot?.quotes || {}).filter(([name,q])=>SP_RE.test(name) && q.price>0)
+    .map(([name,q])=>{
+      const label = q.cur==='USD' ? '$'+q.price.toFixed(2) : won(q.price);
+      const url = q.src==='kr' ? 'https://markets.hankyung.com/stock/'+q.code : 'https://finance.yahoo.com/quote/'+q.code+'/history/';
+      return `<div><a href="${url}">${name}</a> · ${q.date.slice(4,6)}/${q.date.slice(6)} 종가 <b class="num">${label}</b></div>`;
+    }).join('');
   document.getElementById('qtySummary').innerHTML = `
     <div class="qty-summary">
       <div class="top">
-        <span>📈 S&amp;P500 지수를 따라가는 종목, 다 합치면</span>
+        <span>📈 보유 내역이 확인된 S&amp;P500 ETF 평가액</span>
         <b class="num">${wonShort(spValue)}</b>
       </div>
+      <div class="qty-meta">${quoteLines}</div>
       <div class="chips">${chips}${cashChip}</div>
       <div class="qty-meta">매입 <span class="num">${wonShort(spCost)}</span> ${gainSpan(spValue-spCost, spCost)}
-        · 이 칸의 금액은 <b style="color:var(--text)">종목 목록이 보인 마지막 화면</b>(${basisDate}까지) 기준이라,
-        맨 위 순자산(${lastDate} 잔액)과는 계좌에 따라 차이가 있어요.</div>
+        · 수량과 시세가 확인되면 종가로 평가하고, 그 외에는 마지막 확인 금액을 사용해요. 계좌 합계만 확인된 종목은 이 합계에서 빠져요.</div>
     </div>`;
 })();
 
@@ -1576,12 +1585,14 @@ document.getElementById('qtyList').innerHTML = cardList.map(([name, a])=>{
 
   let priceBit = '';
   if(a.known){
+    const quote = priceSnapshot?.quotes[name];
     const markDate = qtyRows.map(h=>h.date).sort().slice(-1)[0];
     const markRows = qtyRows.filter(h=>h.date===markDate);
     const mark = markRows.reduce((s,h)=>s+h.value,0) / markRows.reduce((s,h)=>s+h.shares,0);
     const avg = units.length===1 ? a.cost / a.shares : null;
     priceBit = `${avg!==null ? `평단 <b class="num" style="color:var(--text)">${priceStr(avg)}</b> · ` : ''}`
-      + `현재 <b class="num" style="color:var(--text)">${priceStr(mark)}</b> <span class="pill">${mmdd(markDate)}</span>`;
+      + (quote?.price>0 ? `종가 <b class="num">${quote.cur==='USD'?'$'+quote.price.toFixed(2):won(quote.price)}</b> <span class="pill">${quote.date.slice(4,6)}/${quote.date.slice(6)}</span>`
+        : `잔고 기준 단가 <b class="num">${priceStr(mark)}</b> <span class="pill">${mmdd(markDate)}</span>`);
   }
 
   const soleTag = single
@@ -1604,7 +1615,7 @@ document.getElementById('qtyList').innerHTML = cardList.map(([name, a])=>{
 
   const u = a.rows.find(h=>h.usd);
   const usdNote = u
-    ? `<div class="qty-note">달러로 보면 <span class="num">$${Math.round(u.usd.cost).toLocaleString('en-US')}</span>
+    ? `<div class="qty-note">잔고 확인 당시 달러 평가 <span class="num">$${Math.round(u.usd.cost).toLocaleString('en-US')}</span>
        → <span class="num">$${Math.round(u.usd.value).toLocaleString('en-US')}</span>
        <span class="pill">환율 약 ${Math.round(u.value/u.usd.value).toLocaleString('ko-KR')}원/$</span></div>`
     : '';
