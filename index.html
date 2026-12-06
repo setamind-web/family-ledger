@@ -1639,12 +1639,12 @@ document.getElementById('qtyList').innerHTML = cardList.map(([name, a])=>{
 
   document.getElementById('liveBody').innerHTML = `
     <div class="live-head">
-      <span style="font-size:var(--fs-body); color:var(--sub)">주식·코인 ${wonShort(now)}</span>
+      <span style="font-size:var(--fs-body); color:var(--sub)">수량 확인 종목 ${wonShort(now)}</span>
       <span class="big num ${d>=0?'up':'down'}">${d>=0?'+':''}${wonShort(d)}</span>
     </div>
     <div class="live-sub">직전 기준가 ${wonShort(prev)} 대비 <b class="num ${d>=0?'up':'down'}">${pctStr(d, prev)}</b>
       · ${PRICES.fetched_at} 조회 · 환율 <span class="num">${Math.round(fxNow).toLocaleString('ko-KR')}원/$</span><br>
-      주식은 최신 거래일 가격, 비트코인은 조회 시세예요. 페이지를 열어둬도 자동 갱신되지는 않아요.
+      주식은 최신 거래일 종가예요. 비트코인 1개는 ${won(PRICES.quotes['비트코인(BTC)'].price)}이며 보유 수량이 미확인이라 위 등락 합계에서 제외했어요. 페이지를 열어둬도 자동 갱신되지는 않아요.
       <b style="color:var(--text)">보유수량은 스크린샷 확인값, 가격은 조회 시점 추정</b>이라 실제 잔고와 조금 다를 수 있어요.</div>
     ${list.sort((x,y)=>Math.abs(y.now-y.prev)-Math.abs(x.now-x.prev)).map(a=>{
       const dd = a.now-a.prev;
