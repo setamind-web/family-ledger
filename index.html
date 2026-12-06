@@ -1379,7 +1379,7 @@ function holdingRowsOf(rows){
       if(CASH_RE.test(h.name)) return;
       // asof: 한 계좌 안에서도 종목마다 확인 시점이 다를 수 있다
       // (예: NH 종합매매는 국내잔고만 8/25에 찍었고 해외잔고는 8/15 값 그대로)
-      out.push(Object.assign({}, h, {date:h.asof || r.date, member:r.member, institution:r.institution}));
+      out.push(Object.assign({}, h, {date:h.asof || r.date, member:r.member, institution:r.institution, account:r.name}));
     });
   });
   return out;
@@ -1423,8 +1423,11 @@ detailRows.forEach(h=>{
 //   Δ평가액 = (수량변화 × 새단가) + (옛수량 × 단가변화)   ← 교차항 없이 정확히 나뉨
 const qtyChanges = [];
 const byAccountHolding = {};
+const holdingKey = h=>JSON.stringify([h.member, h.institution, h.account, h.name]);
+const currentHoldingKeys = new Set(detailRows.map(holdingKey));
 holdingRowsOf(flat).forEach(h=>{
-  const k = h.member+"|"+h.institution+"|"+h.name;
+  const k = holdingKey(h);
+  if(!currentHoldingKeys.has(k)) return;
   (byAccountHolding[k] = byAccountHolding[k] || []).push(h);
 });
 Object.values(byAccountHolding).forEach(arr=>{
